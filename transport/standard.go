@@ -130,8 +130,13 @@ func (t *Standard) openBase(a *Args) error {
 		authMethods = append(authMethods, ssh.PublicKeys(signer))
 	}
 
-	if len(t.PrivateKey) > 0 {
-		signer, err := ssh.ParsePrivateKey(t.PrivateKey)
+	privateKey := t.PrivateKey
+	if len(privateKey) == 0 {
+		privateKey = t.SSHArgs.PrivateKey
+	}
+
+	if len(privateKey) > 0 {
+		signer, err := ssh.ParsePrivateKey(privateKey)
 		if err != nil {
 			a.l.Criticalf("error parsing ssh key: %s", err)
 
@@ -139,6 +144,10 @@ func (t *Standard) openBase(a *Args) error {
 		}
 
 		authMethods = append(authMethods, ssh.PublicKeys(signer))
+	}
+
+	if t.SSHArgs.AuthMehtod != nil {
+		authMethods = append(authMethods, t.SSHArgs.AuthMehtod)
 	}
 
 	if a.Password != "" {
