@@ -7,6 +7,7 @@ import (
 
 	"github.com/scrapli/scrapligo/logging"
 	"github.com/scrapli/scrapligo/util"
+	"golang.org/x/crypto/ssh"
 )
 
 // InChannelAuthType is an enum-ish string that represents valid in channel auth flavors.
@@ -105,10 +106,14 @@ func NewSSHArgs(options ...util.Option) (*SSHArgs, error) {
 
 // SSHArgs is a struct representing common transport SSH specific arguments.
 type SSHArgs struct {
-	StrictKey            bool
+	StrictKey bool
+
+	PrivateKey           []byte
 	PrivateKeyPath       string
 	PrivateKeyPassPhrase string
+	AuthMehtod           ssh.AuthMethod
 	ConfigFile           string
+	KnownHosts           []byte
 	KnownHostsFile       string
 	NetconfConnection    bool
 }

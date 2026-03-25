@@ -5,7 +5,39 @@ import (
 
 	"github.com/scrapli/scrapligo/transport"
 	"github.com/scrapli/scrapligo/util"
+	"golang.org/x/crypto/ssh"
 )
+
+// WithAuthMethod sets the auth method to to use for SSH key based auth.
+func WithAuthMethod(authmethod ssh.AuthMethod) util.Option {
+	return func(o interface{}) error {
+		a, ok := o.(*transport.SSHArgs)
+
+		if !ok {
+			return util.ErrIgnoredOption
+		}
+
+		a.AuthMehtod = authmethod
+
+		return nil
+	}
+}
+
+// WithAuthPrivateKeyContent sets the SSH key  and passphrase to use for SSH key based auth.
+func WithAuthPrivateKeyContent(key []byte, ps string) util.Option {
+	return func(o interface{}) error {
+		a, ok := o.(*transport.SSHArgs)
+
+		if !ok {
+			return util.ErrIgnoredOption
+		}
+
+		a.PrivateKey = key
+		a.PrivateKeyPassPhrase = ps
+
+		return nil
+	}
+}
 
 // WithAuthPrivateKey sets the SSH key path and passphrase to use for SSH key based auth.
 func WithAuthPrivateKey(ks, ps string) util.Option {
@@ -91,6 +123,20 @@ func WithSSHConfigFileSystem() util.Option {
 			"%w: failed resolving ssh config file",
 			util.ErrBadOption,
 		)
+	}
+}
+
+func WithSSHKnownHostsContent(knownHosts []byte) util.Option {
+	return func(o interface{}) error {
+		a, ok := o.(*transport.SSHArgs)
+
+		if !ok {
+			return util.ErrIgnoredOption
+		}
+
+		a.KnownHosts = knownHosts
+
+		return nil
 	}
 }
 

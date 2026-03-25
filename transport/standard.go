@@ -3,6 +3,7 @@ package transport
 import (
 	"fmt"
 	"io"
+	"net"
 	"os"
 
 	"github.com/scrapli/scrapligo/util"
@@ -93,21 +94,29 @@ func (t *Standard) openBase(a *Args) error {
 	keyCallback := ssh.InsecureIgnoreHostKey()
 
 	if t.SSHArgs.StrictKey {
-		if t.SSHArgs.KnownHostsFile == "" {
-			a.l.Critical("strict host key checking requested, but no known hosts file provided")
+		switch {
+		case len(t.SSHArgs.KnownHosts) > 0:
+			cb, err := knownHostsCallback(t.SSHArgs.KnownHosts)
+			if err != nil {
+				return err
+			}
+
+			keyCallback = cb
+		case t.SSHArgs.KnownHostsFile != "":
+			cb, err := knownhosts.New(t.SSHArgs.KnownHostsFile)
+			if err != nil {
+				return err
+			}
+
+			keyCallback = cb
+		default:
+			a.l.Critical("strict host key checking requested, but no known hosts provided")
 
 			return fmt.Errorf(
-				"%w: strict host key checking requested, but no known hosts file provided",
+				"%w: strict host key checking requested, but no known hosts provided",
 				util.ErrBadOption,
 			)
 		}
-
-		knownHosts, err := knownhosts.New(t.SSHArgs.KnownHostsFile)
-		if err != nil {
-			return err
-		}
-
-		keyCallback = knownHosts
 	}
 
 	authMethods := make([]ssh.AuthMethod, 0)
@@ -278,4 +287,41 @@ func (t *Standard) Write(b []byte) error {
 	_, err := t.writer.Write(b)
 
 	return err
+}
+
+func knownHostsCallback(data []byte) (ssh.HostKeyCallback, error) {
+	type entry struct {
+		hosts []string
+		key   ssh.PublicKey
+	}
+
+	var entries []entry
+
+	rest := data
+
+	for len(rest) > 0 {
+		_, hosts, key, _, remaining, err := ssh.ParseKnownHosts(rest)
+		if err != nil {
+			return nil, err
+		}
+
+		entries = append(entries, entry{hosts: hosts, key: key})
+		rest = remaining
+	}
+
+	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		addr := knownhosts.Normalize(remote.String())
+		hostNorm := knownhosts.Normalize(hostname)
+
+		for _, e := range entries {
+			for _, h := range e.hosts {
+				if (h == addr || h == hostNorm) && e.key.Type() == key.Type() &&
+					string(e.key.Marshal()) == string(key.Marshal()) {
+					return nil
+				}
+			}
+		}
+
+		return &knownhosts.KeyError{}
+	}, nil
 }

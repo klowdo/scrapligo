@@ -69,11 +69,25 @@ func (t *System) buildOpenArgs(a *Args) {
 			"StrictHostKeyChecking=yes",
 		)
 
-		if t.SSHArgs.KnownHostsFile != "" {
+		knownHostsFile := t.SSHArgs.KnownHostsFile
+
+		if knownHostsFile == "" && len(t.SSHArgs.KnownHosts) > 0 {
+			f, err := os.CreateTemp("", "scrapligo-known-hosts-*")
+			if err != nil {
+				return
+			}
+
+			_, _ = f.Write(t.SSHArgs.KnownHosts)
+			_ = f.Close()
+
+			knownHostsFile = f.Name()
+		}
+
+		if knownHostsFile != "" {
 			t.OpenArgs = append(
 				t.OpenArgs,
 				"-o",
-				fmt.Sprintf("UserKnownHostsFile=%s", t.SSHArgs.KnownHostsFile),
+				fmt.Sprintf("UserKnownHostsFile=%s", knownHostsFile),
 			)
 		}
 	} else {
